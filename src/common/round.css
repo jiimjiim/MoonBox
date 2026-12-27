@@ -7,7 +7,7 @@
   background-color: #000000;
   width: 100%;
   height: 100%;
-  align-items: center; 
+  align-items: center;
 }
 
 /* 核心修复：增加高度确保填满顶部 */
@@ -22,13 +22,15 @@
 
 /* 列表区域相应上移 */
 .scroll-wrapper-round {
+  height: 0px;
   flex-grow: 1;
   width: 100%;
-  padding: 0 45px;
+  padding: 0 60px; /* 避开第三行涨跌幅右下方的圆弧 */
   margin-top: 5px; /* 减小间隙 */
 }
 
 .coin-list-round {
+  height: 100%;
   width: 100%;
   flex-grow: 1;
 }
@@ -36,17 +38,15 @@
 /* 4. 列表项：去除了边框，视觉更通透 */
 .coin-row-round {
   width: 100%;
-  height: 110px; 
+  height: 110px;
   justify-content: space-between;
   align-items: center;
   /* 核心修改：彻底消除边框 */
   border: none;
-  border-bottom: 0px solid transparent;
-  outline: none;
 }
 
 .coin-icon-round {
-  width: 55px; 
+  width: 55px;
   height: 55px;
   margin-right: 12px;
 }
@@ -69,17 +69,6 @@
   font-weight: bold;
 }
 
-.change-box-round {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.arrow-round {
-  font-size: 22px;
-  margin-right: 4px;
-}
-
 .change-text-round {
   font-size: 22px;
 }
@@ -91,12 +80,6 @@
   justify-content: center;
   align-items: center;
   padding-bottom: 20px;
-}
-
-.settings-icon-round {
-  width: 48px;
-  height: 48px;
-  opacity: 0.4;
 }
 
 /* 7. 底栏：避开圆底 */
@@ -122,6 +105,5 @@
   left: 0;
   width: 100%;
   height: 100%;
-  z-index: 10000;
   background-color: #000000;
 }

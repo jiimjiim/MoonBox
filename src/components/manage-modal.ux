@@ -1,108 +1,57 @@
 <template>
-  <div class="manage-mask-dark">
-    <div class="manage-card-clean" onclick="stopProp">
-      <div class="screen-adapter-top"></div>
-      
-      <text class="manage-hint">点击开关 · 长按置顶</text>
-
-      <div class="clean-btc-row" onclick="toggleSelect(0)" onlongpress="moveToTop(0)">
-        <text class="grid-text-large" style="color: {{coins[0].selected ? '#ff9900' : '#444444'}}">{{coins[0].name}}</text>
+  <div class="panel">
+    <div class="hint"><text class="tip">点选 · 长按置顶</text></div>
+    <div class="tabs">
+      <div for="{{groups}}" class="tab" onclick="category($idx)">
+        <text class="tab-title" style="color: {{$idx === active ? '#ffab34' : '#b5b5bb'}}">{{$item}}</text>
+        <div class="marker" style="background-color: {{$idx === active ? '#ff9900' : '#222227'}}"></div>
       </div>
-
-      <div class="clean-grid-box">
-        <block for="{{coins}}">
-          <div class="clean-grid-item" if="{{$idx > 0}}" 
-               onclick="toggleSelect($idx)" 
-               onlongpress="moveToTop($idx)">
-            <text class="grid-text-small" style="color: {{$item.selected ? '#ff9900' : '#444444'}}">{{$item.name}}</text>
-          </div>
-        </block>
-      </div>
-      
-      <div class="flex-spacer"></div>
     </div>
-
-    <div class="manage-footer-bar" onclick="handleBack">
-      <text class="footer-title">保存</text>
+    <div class="content">
+      <div class="grid">
+        <div for="{{choices}}" tid="id" class="touch"
+             onclick="toggle($item.index)" onlongpress="pin($item.index)">
+          <div class="cell {{$item.pinned ? 'pinned' : ($item.selected ? 'selected' : 'off')}}">
+            <text class="symbol {{$item.name.length > 4 ? 'compact' : 'regular'}}" style="color: {{$item.selected ? '#ffb346' : '#c1c1c8'}}">{{$item.name}}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="save" onclick="save"><text class="label">保存  {{count}}/30</text></div>
     </div>
   </div>
 </template>
 
 <style>
-  .manage-mask-dark {
-    position: absolute;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background-color: #000000;
-    flex-direction: column;
-    align-items: center;
-    z-index: 300;
-  }
-
-  .manage-card-clean {
-    width: 280px;
-    flex-grow: 1;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .screen-adapter-top { height: 35px; } /* 顶部留白 */
-  .flex-spacer { flex-grow: 1; }
-
-  .manage-hint { color: #444444; font-size: 24px; margin-bottom: 25px; }
-
-  .clean-btc-row { width: 240px; height: 40px; justify-content: center; align-items: center; margin-bottom: 15px; }
-  .clean-grid-box { width: 280px; flex-wrap: wrap; justify-content: space-around; }
-  .clean-grid-item { width: 90px; height: 68px; justify-content: center; align-items: center; margin-bottom: 8px; }
-
-  .grid-text-large { font-size: 29px; font-weight: bold; }
-  .grid-text-small { font-size: 23px; font-weight: bold; }
-
-  /* 极简底栏：完全纯黑，靠高度确保点击热区 */
-  .manage-footer-bar {
-    width: 336px;
-    height: 90px; /* 适当增加高度，方便大拇指点击 */
-    background-color: #000000;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .footer-title {
-    color: #ff9900;
-    font-size: 26px;
-    font-weight: bold;
-    letter-spacing: 4px; /* 增加字间距，更有仪式感 */
-    opacity: 0.9;
-  }
+  .panel { width: 100%; height: 100%; flex-direction: column; align-items: center; background-color: #000000; }
+  .hint { height: 70px; padding-top: 24px; justify-content: center; align-items: center; }
+  .tip { color: #a8a8af; font-size: 21px; }
+  .tabs { width: 296px; height: 52px; justify-content: center; }
+  .tab { width: 74px; height: 52px; flex-direction: column; align-items: center; justify-content: center; }
+  .tab-title { font-size: 23px; font-weight: bold; }
+  .marker { margin-top: 8px; height: 3px; width: 100%; }
+  .content { width: 100%; flex-grow: 1; justify-content: center; align-items: center; }
+  .grid { width: 300px; flex-wrap: wrap; justify-content: center; }
+  .touch { width: 100px; height: 60px; justify-content: center; align-items: center; }
+  .cell { width: 92px; height: 52px; border-radius: 14px; justify-content: center; align-items: center; }
+  .pinned { background-color: #39230a; border: 2px solid #ff9900; }
+  .selected { background-color: #39230a; }
+  .off { background-color: #1b1b20; }
+  .symbol { font-size: 23px; font-weight: bold; }
+  .compact { font-size: 19px; }
+  .regular { font-weight: bold; }
+  .footer { width: 100%; height: 86px; justify-content: center; align-items: center; padding-bottom: 22px; }
+  .save { width: 178px; height: 56px; border-radius: 28px; background-color: #ff9900; justify-content: center; align-items: center; }
+  .label { color: #151005; font-size: 24px; font-weight: bold; }
 </style>
 
 <script>
-  import vibrator from '@system.vibrator';
-
-  export default {
-    props: ['coins', 'closecallback'],
-
-    stopProp(e) {
-      if (e && e.stopPropagation) { e.stopPropagation(); }
-    },
-
-    toggleSelect(idx) {
-      vibrator.vibrate({ mode: 'short' });
-      this.coins[idx].selected = !this.coins[idx].selected;
-      this.coins.splice(idx, 1, this.coins[idx]);
-    },
-
-    moveToTop(idx) {
-      if (idx === 0) return;
-      vibrator.vibrate({ mode: 'long' });
-      const item = this.coins.splice(idx, 1)[0];
-      this.coins.unshift(item);
-    },
-
-    handleBack() {
-      if (this.closecallback) {
-        this.closecallback(this.coins);
-      }
-    }
-  }
+export default {
+  props: ['groups', 'active', 'choices', 'count'],
+  category(index) { this.$emit('category', { index }); },
+  toggle(index) { this.$emit('toggle', { index }); },
+  pin(index) { this.$emit('pin', { index }); },
+  save() { this.$emit('save'); }
+}
 </script>

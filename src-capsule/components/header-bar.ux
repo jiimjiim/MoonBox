@@ -2,7 +2,7 @@
   <div class="header-unit" style="background-color: {{getBgColor()}}">
     <div class="header-box">
       <div class="title-wrapper">
-        <image class="title-icon" src="/common/moon_v2.png"></image>
+        <image class="title-icon" src="/common/header.png"></image>
         <text class="brand-title" style="color: {{getTextColor()}}">MoonBox</text>
       </div>
     </div>

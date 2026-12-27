@@ -1,30 +1,42 @@
 import storage from '@system.storage';
+import { DEFAULT_COINS } from './constants.js';
+import { EMPTY } from './market.js';
 
 const KEY = 'moonbox_v10_final';
 
-export default {
-  // 从本地存储加载并与默认列表合并
-  load(defaultCoins, callback) {
-    storage.get({
-      key: KEY,
-      success: (data) => {
-        if (!data) return callback(defaultCoins);
-        try {
-          const saved = JSON.parse(data);
-          // 逻辑搬运到这里，index.ux 就不累了
-          const merged = defaultCoins.map(c => {
-            const match = saved.find(s => s.id === c.id);
-            return match ? { ...c, selected: match.selected } : c;
-          });
-          callback(merged);
-        } catch (e) { callback(defaultCoins); }
-      }
+export function restore(saved) {
+  const available = {};
+  const coins = [];
+  DEFAULT_COINS.forEach(c => { available[c.id] = { ...c, ...EMPTY }; });
+  if (Array.isArray(saved)) {
+    saved.forEach(entry => {
+      const coin = entry && available[entry.id];
+      if (!coin || coin.id !== entry.id) return;
+      if (typeof entry.selected === 'boolean') coin.selected = entry.selected;
+      coins.push(coin);
+      delete available[entry.id];
     });
-  },
-
-  // 仅保存必要的 ID 和选中状态，节省存储空间
-  save(coins) {
-    const simplified = coins.map(c => ({ id: c.id, selected: c.selected }));
-    storage.set({ key: KEY, value: JSON.stringify(simplified) });
   }
+  // Keep the user's pinned order and append any newly supported coins.
+  DEFAULT_COINS.forEach(c => {
+    if (available[c.id]) coins.push(available[c.id]);
+  });
+  return coins;
+}
+
+export function load(callback) {
+  storage.get({
+    key: KEY,
+    success(data) {
+      let saved;
+      try { saved = data && JSON.parse(data); } catch (e) { saved = null; }
+      callback(restore(saved));
+    },
+    fail() { callback(restore(null)); }
+  });
+}
+
+export function save(coins) {
+  const state = coins.map(c => ({ id: c.id, selected: c.selected }));
+  storage.set({ key: KEY, value: JSON.stringify(state) });
 }

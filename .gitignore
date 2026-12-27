@@ -137,3 +137,9 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Xiaomi Vela compilation and local signing files
+/build/
+/sign/
+/.capsule-*/
+/dist-capsule/

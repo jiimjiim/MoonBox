@@ -1,60 +1,140 @@
 import fetch from '@system.fetch';
-import market from './market.js';
+import { parseTicker, parseSession, applyTicker } from './market.js';
 
-export default {
-  /**
-   * 核心更新逻辑
-   * @param {Array} coins - 完整的币种数组（包含已选和未选）
-   * @param {Function} callback - 每次数据回来后的回调，用于更新 UI
-   */
-  updateAll(coins, callback) {
-    // 遍历所有币种，但通常可以在这里先过滤一下 if(item.selected)
-    coins.forEach((item, i) => {
-      // 依然保持 150ms 逐个请求的延迟，防止高频访问触发 API 封禁
-      setTimeout(() => {
-        this.getSinglePrice(item, (newData) => {
-          callback(newData);
-        });
-      }, i * 150);
-    });
-  },
+const BINANCE = 'https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI&symbols=';
+const GATE = 'https://data.gateapi.io/api2/1/ticker/';
+const TENCENT = 'https://qt.gtimg.cn/utf8/q=';
+const RETRY_MS = 5 * 60000;
 
-  getSinglePrice(item, successCallback) {
-    fetch.fetch({
-      url: 'https://data.gateapi.io/api2/1/ticker/' + item.id,
-      success: (response) => {
-        try {
-          const res = (typeof response.data === 'object') ? response.data : JSON.parse(response.data);
-          
-          // Gate.io 返回 result: "false" 时代表请求的 ID 有误
-          if (res.result === "false") {
-             successCallback({ ...item, price: 'ERRID', change: 0 });
-             return;
-          }
+function json(data) {
+  if (typeof data !== 'string') return data;
+  try { return JSON.parse(data); } catch (e) { return null; }
+}
 
-          if (res.last) {
-            const precision = market.getPrecision(item.name);
-            const cleanData = market.parseTicker(res, precision);
-            // 正常返回数据
-            successCallback({ ...item, ...cleanData });
-          } else {
-            // 数据结构异常
-            successCallback({ ...item, price: 'NODAT', change: 0 });
-          }
-        } catch (e) {
-          console.error("API解析失败:", e);
-          successCallback({ ...item, price: 'PARSE', change: 0 });
-        }
-      },
-      fail: (data, code) => {
-        /**
-         * 捕捉网络层错误
-         * code 429: 请求太频繁 (Too Many Requests)
-         * code 403: 拒绝访问 (IP被封)
-         * code 0: 网络不可用或超时
-         */
-        successCallback({ ...item, price: code === 0 ? 'OFFLN' : `E${code}`, change: 0 });
+// A single watchlist can span three providers. Each response owns only its pending rows.
+export default function createFeed() {
+  let active = null;
+  let retryBatchAt = 0;
+
+  function cancel() {
+    if (!active) return;
+    clearTimeout(active.deadline);
+    if (active.batchTimer !== undefined) clearTimeout(active.batchTimer);
+    active = null;
+  }
+
+  function refresh(rows) {
+    if (active || !rows.length) return;
+    const round = {};
+    active = round;
+    const pending = {};
+    const symbols = [];
+    const sessions = [];
+    const gateQueue = [];
+    let running = 0;
+    let remaining = rows.length;
+    const wait = retryBatchAt - Date.now();
+    const cooling = wait > 0 && wait <= RETRY_MS;
+    rows.forEach(row => {
+      if (row.group !== 0) {
+        pending[row.id] = row;
+        sessions.push(row.id);
+      } else {
+        const symbol = row.name + 'USDT';
+        pending[symbol] = row;
+        // LEO has no Binance spot pair. Including it would reject the entire batch.
+        if (cooling || row.id === 'leo_usdt') gateQueue.push(symbol);
+        else symbols.push(symbol);
       }
     });
+
+    function finish(key, data) {
+      const row = pending[key];
+      if (!row) return;
+      delete pending[key];
+      applyTicker(row, data);
+      if (--remaining === 0) cancel();
+    }
+
+    round.deadline = setTimeout(() => {
+      if (active !== round) return;
+      Object.keys(pending).forEach(key => finish(key, null));
+    }, 12000);
+
+    function request(url, done) {
+      let settled = false;
+      function settle(data) {
+        if (settled || active !== round) return;
+        settled = true;
+        done(data);
+      }
+      const options = {
+        url,
+        success(response) {
+          settle(response.code && Number(response.code) !== 200 ? null : response.data);
+        },
+        fail() { settle(null); }
+      };
+      // On Vela 4 a forced text response converts a JSON array into '[object Object],...'.
+      if (url.indexOf(TENCENT) === 0) options.responseType = 'text';
+      fetch.fetch(options);
+    }
+
+    function drainGate() {
+      while (running < 2 && gateQueue.length && active === round) {
+        const symbol = gateQueue.shift();
+        const row = pending[symbol];
+        running++;
+        request(GATE + row.id, data => {
+          running--;
+          finish(symbol, parseTicker(row, json(data)));
+          drainGate();
+        });
+      }
+    }
+
+    function onBatch(raw) {
+      if (round.batchDone || active !== round) return;
+      round.batchDone = true;
+      clearTimeout(round.batchTimer);
+      const data = json(raw);
+      let valid = 0;
+      if (Array.isArray(data)) {
+        data.forEach(item => {
+          const row = item && pending[item.symbol];
+          if (!row || row.group !== 0 || row.id === 'leo_usdt') return;
+          const ticker = parseTicker(row, item);
+          if (ticker) {
+            finish(item.symbol, ticker);
+            valid++;
+          }
+        });
+      }
+      if (!valid) retryBatchAt = Date.now() + RETRY_MS;
+      symbols.forEach(symbol => { if (pending[symbol]) gateQueue.push(symbol); });
+      drainGate();
+    }
+
+    if (symbols.length) {
+      round.batchTimer = setTimeout(() => onBatch(null), 4000);
+      request(BINANCE + encodeURIComponent(JSON.stringify(symbols)), onBatch);
+    }
+    if (sessions.length) {
+      request(TENCENT + sessions.join(','), body => {
+        // Treat the assignment-shaped wire format strictly as data. Match by code, not position.
+        if (typeof body === 'string') {
+          body.split(';').forEach(line => {
+            const match = /^\s*v_([\w.]+)="([^"]*)"/.exec(line);
+            if (!match) return;
+            const row = pending[match[1]];
+            if (row && row.id === match[1] && row.group !== 0) finish(row.id, parseSession(row, match[2]));
+          });
+        }
+        sessions.forEach(id => finish(id, null));
+      });
+    }
+    drainGate();
   }
+
+  return { refresh, cancel, busy: () => active !== null };
 }

@@ -1,126 +1,57 @@
 <template>
-  <div class="manage-mask-dark">
-    <div class="header-area">
-      <text class="manage-hint">点击开关</text>
-      <text class="manage-hint">长按置顶</text>
-    </div>
-
-    <div class="main-body">
-      <div class="clean-grid-box">
-        <block for="{{coins}}">
-          <div class="clean-grid-item {{ $idx === 0 ? 'top-border' : 'no-border' }}" 
-               onclick="toggleSelect($idx)" 
-               onlongpress="moveToTop($idx)">
-            <text class="grid-text" style="color: {{$item.selected ? '#ff9900' : '#444444'}}">{{$item.name}}</text>
-          </div>
-        </block>
+  <div class="panel">
+    <div class="hint"><text class="tip">点选 · 长按置顶</text></div>
+    <div class="tabs">
+      <div for="{{groups}}" class="tab" onclick="category($idx)">
+        <text class="tab-title" style="color: {{$idx === active ? '#ffab34' : '#b5b5bb'}}">{{$item}}</text>
+        <div class="marker" style="background-color: {{$idx === active ? '#ff9900' : '#222227'}}"></div>
       </div>
     </div>
-
-    <div class="manage-footer-bar" onclick="handleBack">
-      <text class="footer-title">保存</text>
+    <div class="content">
+      <div class="grid">
+        <div for="{{choices}}" tid="id" class="touch"
+             onclick="toggle($item.index)" onlongpress="pin($item.index)">
+          <div class="cell {{$item.pinned ? 'pinned' : ($item.selected ? 'selected' : 'off')}}">
+            <text class="symbol {{$item.name.length > 4 ? 'compact' : 'regular'}}" style="color: {{$item.selected ? '#ffb346' : '#c1c1c8'}}">{{$item.name}}</text>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="save" onclick="save"><text class="label">保存  {{count}}/30</text></div>
     </div>
   </div>
 </template>
 
 <style>
-  .manage-mask-dark {
-    position: absolute;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background-color: #000000;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .header-area {
-    flex-direction: column;
-    align-items: center;
-    padding-top: 40px; /* 增加顶部安全距离 */
-    margin-bottom: 15px;
-  }
-  
-  .manage-hint { 
-    color: #555555; 
-    font-size: 20px; 
-    line-height: 30px; /* 增加行高防止文字粘连 */
-  }
-
-  .main-body {
-    flex-grow: 1;
-    width: 100%;
-    padding: 0 25px; /* 左右留白，让列表更聚拢 */
-  }
-
-  .clean-grid-box { 
-    width: 100%; 
-    flex-wrap: wrap; 
-    justify-content: space-between; 
-  }
-
-  .clean-grid-item { 
-    width: 78px;  /* 缩小宽度 */
-    height: 58px; /* 缩小高度，确保 5 行能一屏放下 */
-    justify-content: center; 
-    align-items: center; 
-    margin-bottom: 6px; /* 紧凑间距 */
-    border-radius: 6px;
-  }
-
-  /* 仅置顶项显示边框 */
-  .top-border {
-    border: 2px solid #ff9900;
-  }
-
-  /* 其他项隐藏边框 */
-  .no-border {
-    border: 0px;
-  }
-
-  .grid-text { 
-    font-size: 24px; /* 字号微调，视觉更精致 */
-    font-weight: bold; 
-  }
-
-  .manage-footer-bar {
-    width: 100%;
-    height: 90px;
-    padding-bottom: 15px;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .footer-title {
-    color: #ff9900;
-    font-size: 28px;
-    font-weight: bold;
-    letter-spacing: 2px;
-  }
+  .panel { width: 100%; height: 100%; flex-direction: column; align-items: center; background-color: #000000; }
+  .hint { height: 74px; padding-top: 27px; justify-content: center; align-items: center; }
+  .tip { color: #a8a8af; font-size: 18px; }
+  .tabs { width: 192px; height: 52px; justify-content: center; }
+  .tab { width: 48px; height: 52px; flex-direction: column; align-items: center; justify-content: center; }
+  .tab-title { font-size: 20px; font-weight: bold; }
+  .marker { margin-top: 8px; height: 3px; width: 100%; }
+  .content { width: 100%; flex-grow: 1; justify-content: center; align-items: center; }
+  .grid { width: 196px; flex-wrap: wrap; justify-content: center; }
+  .touch { width: 98px; height: 56px; justify-content: center; align-items: center; }
+  .cell { width: 90px; height: 48px; border-radius: 14px; justify-content: center; align-items: center; }
+  .pinned { background-color: #39230a; border: 2px solid #ff9900; }
+  .selected { background-color: #39230a; }
+  .off { background-color: #1b1b20; }
+  .symbol { font-size: 22px; font-weight: bold; }
+  .compact { font-size: 19px; }
+  .regular { font-weight: bold; }
+  .footer { width: 100%; height: 94px; justify-content: center; align-items: center; padding-bottom: 28px; }
+  .save { width: 148px; height: 52px; border-radius: 28px; background-color: #ff9900; justify-content: center; align-items: center; }
+  .label { color: #151005; font-size: 21px; font-weight: bold; }
 </style>
 
 <script>
-  import vibrator from '@system.vibrator';
-
-  export default {
-    props: ['coins'], // 移除 closecallback prop，改用 emit
-
-    toggleSelect(idx) {
-      vibrator.vibrate({ mode: 'short' });
-      this.coins[idx].selected = !this.coins[idx].selected;
-      this.coins.splice(idx, 1, this.coins[idx]);
-    },
-
-    moveToTop(idx) {
-      if (idx === 0) return;
-      vibrator.vibrate({ mode: 'long' });
-      const item = this.coins.splice(idx, 1)[0];
-      this.coins.unshift(item);
-    },
-
-    handleBack() {
-      vibrator.vibrate({ mode: 'short' });
-      // 通过事件通知父组件关闭并传回更新后的列表
-      this.$emit('closecallback', { updatedCoins: this.coins });
-    }
-  }
+export default {
+  props: ['groups', 'active', 'choices', 'count'],
+  category(index) { this.$emit('category', { index }); },
+  toggle(index) { this.$emit('toggle', { index }); },
+  pin(index) { this.$emit('pin', { index }); },
+  save() { this.$emit('save'); }
+}
 </script>
